@@ -1,0 +1,118 @@
+# react-native-add-to-calendar
+
+Add events to the native calendar on iOS and Android, for bare React Native apps.
+
+- Native event editor, prefilled with your event, without any permission on iOS 17+ and Android
+- Batch insertion without UI, with write-only access on iOS 17+
+- New Architecture (Turbo Module)
+
+## Installation
+
+```sh
+npm install react-native-add-to-calendar
+cd ios && pod install
+```
+
+### Permissions
+
+Only needed for `addEvents`, or for `presentEventEditor` before iOS 17.
+
+iOS, in `Info.plist`:
+
+```xml
+<!-- iOS 17+ -->
+<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+<string>Add events to your calendar</string>
+<!-- Before iOS 17 -->
+<key>NSCalendarsUsageDescription</key>
+<string>Add events to your calendar</string>
+```
+
+Android, in `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.READ_CALENDAR" />
+<uses-permission android:name="android.permission.WRITE_CALENDAR" />
+```
+
+## Usage
+
+```ts
+import {
+  addEvents,
+  presentEventEditor,
+  requestPermission,
+} from 'react-native-add-to-calendar';
+
+const event = {
+  title: 'Coffee with Alex',
+  startDate: new Date('2026-12-24T10:00:00'),
+  endDate: new Date('2026-12-24T10:30:00'),
+  location: 'Café de Flore, Paris',
+};
+
+// Let the user review and save the event
+const { action } = await presentEventEditor(event);
+
+// Or save events directly
+if ((await requestPermission()) === 'granted') {
+  const ids = await addEvents([event, otherEvent]);
+}
+```
+
+### `CalendarEvent`
+
+| Field       | Type             | Required |
+| ----------- | ---------------- | -------- |
+| `title`     | `string`         | yes      |
+| `startDate` | `Date \| string` | yes      |
+| `endDate`   | `Date \| string` | yes      |
+| `allDay`    | `boolean`        | no       |
+| `location`  | `string`         | no       |
+| `notes`     | `string`         | no       |
+| `url`       | `string`         | no       |
+
+All-day events cover every day from `startDate` to `endDate`, both included.
+On Android, `url` is appended to the description, as calendar events have no URL field.
+
+### `presentEventEditor(event)`
+
+Opens the native editor. The user can review the event, pick a calendar and save it.
+
+Resolves with:
+
+- `action`: `'saved'` or `'canceled'` on iOS. Always `'unknown'` on Android, since calendar apps do not report the outcome.
+- `eventId`: identifier of the saved event on iOS, when available. From iOS 17 the editor runs without calendar access, so it may be missing.
+
+### `requestPermission()`
+
+Asks for the access needed by `addEvents`: write-only on iOS 17+, full access before, read and write on Android. Resolves with `'granted'` or `'denied'`.
+
+### `addEvents(events)`
+
+Saves the events to the default calendar, without any UI. Resolves with the identifiers of the created events.
+Dates are validated before anything is saved.
+
+### Errors
+
+Promises reject with one of these codes:
+
+| Code                   | Cause                                        |
+| ---------------------- | -------------------------------------------- |
+| `E_BUSY`               | An editor is already presented               |
+| `E_PERMISSION_DENIED`  | Calendar access is missing                   |
+| `E_NO_VIEW_CONTROLLER` | No iOS view controller to present the editor |
+| `E_NO_ACTIVITY`        | No Android activity available                |
+| `E_NO_CALENDAR_APP`    | No Android app can handle the editor         |
+| `E_NO_CALENDAR`        | No calendar the app can write to             |
+| `E_SAVE_FAILED`        | The events could not be saved                |
+
+## Contributing
+
+- [Development workflow](CONTRIBUTING.md#development-workflow)
+- [Sending a pull request](CONTRIBUTING.md#sending-a-pull-request)
+- [Code of conduct](CODE_OF_CONDUCT.md)
+
+## License
+
+MIT

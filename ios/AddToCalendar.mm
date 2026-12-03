@@ -1,0 +1,172 @@
+#import "AddToCalendar.h"
+#import <EventKit/EventKit.h>
+#import <EventKitUI/EventKitUI.h>
+#import <React/RCTUtils.h>
+
+static EKEvent *makeEvent(EKEventStore *store, NSString *title, double startDate, double endDate,
+                          BOOL allDay, NSString *location, NSString *notes, NSString *url)
+{
+  EKEvent *event = [EKEvent eventWithEventStore:store];
+  event.title = title;
+  event.startDate = [NSDate dateWithTimeIntervalSince1970:startDate / 1000];
+  event.endDate = [NSDate dateWithTimeIntervalSince1970:endDate / 1000];
+  event.allDay = allDay;
+  event.location = location;
+  event.notes = notes;
+  event.URL = url ? [NSURL URLWithString:url] : nil;
+  return event;
+}
+
+static BOOL canWriteEvents(void)
+{
+  EKAuthorizationStatus status = [EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent];
+  if (@available(iOS 17.0, *)) {
+    return status == EKAuthorizationStatusWriteOnly || status == EKAuthorizationStatusFullAccess;
+  }
+  return status == EKAuthorizationStatusAuthorized;
+}
+
+@interface AddToCalendar () <EKEventEditViewDelegate>
+@end
+
+@implementation AddToCalendar {
+  EKEventStore *_store;
+  RCTPromiseResolveBlock _resolve;
+}
+
+- (EKEventStore *)store
+{
+  if (!_store) {
+    _store = [EKEventStore new];
+  }
+  return _store;
+}
+
+- (void)presentEventEditor:(JS::NativeAddToCalendar::NativeEvent &)event
+                   resolve:(RCTPromiseResolveBlock)resolve
+                    reject:(RCTPromiseRejectBlock)reject
+{
+  EKEvent *calendarEvent = makeEvent(self.store, event.title(), event.startDate(), event.endDate(),
+                                     event.allDay().value_or(false), event.location(),
+                                     event.notes(), event.url());
+
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_resolve) {
+      reject(@"E_BUSY", @"An event editor is already presented", nil);
+      return;
+    }
+
+    void (^present)(void) = ^{
+      UIViewController *presenter = RCTPresentedViewController();
+      if (!presenter) {
+        reject(@"E_NO_VIEW_CONTROLLER", @"No view controller to present the editor", nil);
+        return;
+      }
+
+      EKEventEditViewController *editor = [EKEventEditViewController new];
+      editor.eventStore = self.store;
+      editor.event = calendarEvent;
+      editor.editViewDelegate = self;
+
+      self->_resolve = resolve;
+      [presenter presentViewController:editor animated:YES completion:nil];
+    };
+
+    if (@available(iOS 17.0, *)) {
+      present();
+      return;
+    }
+    [self.store requestAccessToEntityType:EKEntityTypeEvent
+                               completion:^(BOOL granted, NSError *error) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        if (granted) {
+          present();
+        } else {
+          reject(@"E_PERMISSION_DENIED", @"Calendar access denied", error);
+        }
+      });
+    }];
+  });
+}
+
+- (void)requestPermission:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  void (^completion)(BOOL, NSError *) = ^(BOOL granted, NSError *error) {
+    resolve(granted ? @"granted" : @"denied");
+  };
+  if (@available(iOS 17.0, *)) {
+    [self.store requestWriteOnlyAccessToEventsWithCompletion:completion];
+  } else {
+    [self.store requestAccessToEntityType:EKEntityTypeEvent completion:completion];
+  }
+}
+
+- (void)addEvents:(NSArray *)events
+          resolve:(RCTPromiseResolveBlock)resolve
+           reject:(RCTPromiseRejectBlock)reject
+{
+  if (!canWriteEvents()) {
+    reject(@"E_PERMISSION_DENIED", @"Calendar access denied", nil);
+    return;
+  }
+
+  EKCalendar *calendar = self.store.defaultCalendarForNewEvents;
+  if (!calendar) {
+    reject(@"E_NO_CALENDAR", @"No writable calendar", nil);
+    return;
+  }
+
+  NSMutableArray<EKEvent *> *saved = [NSMutableArray new];
+  for (NSDictionary *e in events) {
+    EKEvent *event = makeEvent(self.store, e[@"title"], [e[@"startDate"] doubleValue],
+                               [e[@"endDate"] doubleValue], [e[@"allDay"] boolValue],
+                               e[@"location"], e[@"notes"], e[@"url"]);
+    event.calendar = calendar;
+
+    NSError *error;
+    if (![self.store saveEvent:event span:EKSpanThisEvent commit:NO error:&error]) {
+      [self.store reset];
+      reject(@"E_SAVE_FAILED", error.localizedDescription, error);
+      return;
+    }
+    [saved addObject:event];
+  }
+
+  NSError *error;
+  if (![self.store commit:&error]) {
+    [self.store reset];
+    reject(@"E_SAVE_FAILED", error.localizedDescription, error);
+    return;
+  }
+  resolve([saved valueForKey:@"eventIdentifier"]);
+}
+
+- (void)eventEditViewController:(EKEventEditViewController *)controller
+          didCompleteWithAction:(EKEventEditViewAction)action
+{
+  BOOL saved = action == EKEventEditViewActionSaved;
+  NSMutableDictionary *result = [@{@"action" : saved ? @"saved" : @"canceled"} mutableCopy];
+  if (saved && controller.event.eventIdentifier) {
+    result[@"eventId"] = controller.event.eventIdentifier;
+  }
+
+  RCTPromiseResolveBlock resolve = _resolve;
+  _resolve = nil;
+  [controller dismissViewControllerAnimated:YES
+                                 completion:^{
+    resolve(result);
+  }];
+}
+
+- (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
+    (const facebook::react::ObjCTurboModule::InitParams &)params
+{
+  return std::make_shared<facebook::react::NativeAddToCalendarSpecJSI>(params);
+}
+
++ (NSString *)moduleName
+{
+  return @"AddToCalendar";
+}
+
+@end
