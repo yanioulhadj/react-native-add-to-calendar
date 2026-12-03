@@ -17,6 +17,8 @@ type NativeEditorResult = {
 
 export interface Spec extends TurboModule {
   presentEventEditor(event: NativeEvent): Promise<NativeEditorResult>;
+  requestPermission(): Promise<string>;
+  addEvents(events: NativeEvent[]): Promise<string[]>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('AddToCalendar');
