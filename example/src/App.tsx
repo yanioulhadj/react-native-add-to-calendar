@@ -18,6 +18,7 @@ function sampleEvent(title: string, inHours: number): CalendarEvent {
     location: 'Café de Flore, Paris',
     notes: 'Talk about the new project',
     url: 'https://github.com/yanioulhadj/react-native-add-to-calendar',
+    alarms: [10],
   };
 }
 

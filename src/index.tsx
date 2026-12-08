@@ -8,6 +8,8 @@ export type CalendarEvent = {
   location?: string;
   notes?: string;
   url?: string;
+  /** Reminders, in minutes before the start. */
+  alarms?: number[];
 };
 
 export type EditorResult = {
@@ -30,6 +32,9 @@ function toNativeEvent(event: CalendarEvent) {
   const endDate = toTimestamp(event.endDate, 'endDate');
   if (endDate < startDate) {
     throw new RangeError('endDate must be after startDate');
+  }
+  if (event.alarms?.some((m) => !Number.isFinite(m) || m < 0)) {
+    throw new RangeError('alarms must be 0 or more minutes');
   }
   return { ...event, startDate, endDate };
 }
