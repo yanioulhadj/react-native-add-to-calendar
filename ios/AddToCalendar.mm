@@ -9,12 +9,38 @@ static id optional(NSDictionary *dict, NSString *key)
   return value == NSNull.null ? nil : value;
 }
 
+static NSDate *dateFromMillis(NSNumber *millis)
+{
+  return [NSDate dateWithTimeIntervalSince1970:millis.doubleValue / 1000];
+}
+
+static EKRecurrenceRule *makeRecurrenceRule(NSDictionary *r)
+{
+  NSDictionary *frequencies = @{
+    @"daily" : @(EKRecurrenceFrequencyDaily),
+    @"weekly" : @(EKRecurrenceFrequencyWeekly),
+    @"monthly" : @(EKRecurrenceFrequencyMonthly),
+    @"yearly" : @(EKRecurrenceFrequencyYearly),
+  };
+  NSNumber *endDate = optional(r, @"endDate");
+  NSNumber *occurrences = optional(r, @"occurrences");
+  EKRecurrenceEnd *end = nil;
+  if (endDate) {
+    end = [EKRecurrenceEnd recurrenceEndWithEndDate:dateFromMillis(endDate)];
+  } else if (occurrences) {
+    end = [EKRecurrenceEnd recurrenceEndWithOccurrenceCount:occurrences.unsignedIntegerValue];
+  }
+  return [[EKRecurrenceRule alloc] initRecurrenceWithFrequency:(EKRecurrenceFrequency)[frequencies[r[@"frequency"]] integerValue]
+                                                       interval:[optional(r, @"interval") integerValue] ?: 1
+                                                            end:end];
+}
+
 static EKEvent *makeEvent(EKEventStore *store, NSDictionary *e)
 {
   EKEvent *event = [EKEvent eventWithEventStore:store];
   event.title = e[@"title"];
-  event.startDate = [NSDate dateWithTimeIntervalSince1970:[e[@"startDate"] doubleValue] / 1000];
-  event.endDate = [NSDate dateWithTimeIntervalSince1970:[e[@"endDate"] doubleValue] / 1000];
+  event.startDate = dateFromMillis(e[@"startDate"]);
+  event.endDate = dateFromMillis(e[@"endDate"]);
   event.allDay = [optional(e, @"allDay") boolValue];
   event.location = optional(e, @"location");
   event.notes = optional(e, @"notes");
@@ -22,6 +48,10 @@ static EKEvent *makeEvent(EKEventStore *store, NSDictionary *e)
   event.URL = url ? [NSURL URLWithString:url] : nil;
   for (NSNumber *minutes in optional(e, @"alarms")) {
     [event addAlarm:[EKAlarm alarmWithRelativeOffset:-minutes.doubleValue * 60]];
+  }
+  NSDictionary *recurrence = optional(e, @"recurrence");
+  if (recurrence) {
+    event.recurrenceRules = @[ makeRecurrenceRule(recurrence) ];
   }
   return event;
 }
