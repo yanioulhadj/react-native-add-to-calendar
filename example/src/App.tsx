@@ -18,6 +18,7 @@ function sampleEvent(title: string, inHours: number): CalendarEvent {
     location: 'Café de Flore, Paris',
     notes: 'Talk about the new project',
     url: 'https://github.com/yanioulhadj/react-native-add-to-calendar',
+    alarms: [10],
   };
 }
 
@@ -41,8 +42,11 @@ export default function App() {
       return 'Permission denied';
     }
     return addEvents([
-      sampleEvent('Standup', 24),
-      sampleEvent('Retrospective', 48),
+      {
+        ...sampleEvent('Standup', 24),
+        recurrence: { frequency: 'weekly', occurrences: 4 },
+      },
+      { ...sampleEvent('Retrospective', 48), timeZone: 'America/New_York' },
     ]);
   });
 

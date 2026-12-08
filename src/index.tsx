@@ -8,6 +8,21 @@ export type CalendarEvent = {
   location?: string;
   notes?: string;
   url?: string;
+  /** Reminders, in minutes before the start. */
+  alarms?: number[];
+  recurrence?: Recurrence;
+  /** IANA time zone of the event, e.g. `America/New_York`. Defaults to the device time zone. */
+  timeZone?: string;
+};
+
+export type Recurrence = {
+  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /** Repeats every `interval` periods. Defaults to 1. */
+  interval?: number;
+  /** No occurrence starts after this date. Cannot be combined with `occurrences`. */
+  endDate?: Date | string;
+  /** Number of occurrences. Cannot be combined with `endDate`. */
+  occurrences?: number;
 };
 
 export type EditorResult = {
@@ -25,13 +40,52 @@ function toTimestamp(date: Date | string, field: string): number {
   return time;
 }
 
+function isValidTimeZone(timeZone: string) {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isPositiveInteger(value: number | undefined) {
+  return value === undefined || (Number.isInteger(value) && value > 0);
+}
+
+function toNativeRecurrence(recurrence: Recurrence) {
+  if (
+    !isPositiveInteger(recurrence.interval) ||
+    !isPositiveInteger(recurrence.occurrences)
+  ) {
+    throw new RangeError('interval and occurrences must be positive integers');
+  }
+  if (recurrence.endDate !== undefined && recurrence.occurrences) {
+    throw new TypeError('Use either recurrence.endDate or occurrences');
+  }
+  return {
+    ...recurrence,
+    endDate:
+      recurrence.endDate === undefined
+        ? undefined
+        : toTimestamp(recurrence.endDate, 'recurrence.endDate'),
+  };
+}
+
 function toNativeEvent(event: CalendarEvent) {
   const startDate = toTimestamp(event.startDate, 'startDate');
   const endDate = toTimestamp(event.endDate, 'endDate');
   if (endDate < startDate) {
     throw new RangeError('endDate must be after startDate');
   }
-  return { ...event, startDate, endDate };
+  if (event.alarms?.some((m) => !Number.isFinite(m) || m < 0)) {
+    throw new RangeError('alarms must be 0 or more minutes');
+  }
+  if (event.timeZone !== undefined && !isValidTimeZone(event.timeZone)) {
+    throw new RangeError(`Invalid timeZone: ${event.timeZone}`);
+  }
+  const recurrence = event.recurrence && toNativeRecurrence(event.recurrence);
+  return { ...event, startDate, endDate, recurrence };
 }
 
 /**

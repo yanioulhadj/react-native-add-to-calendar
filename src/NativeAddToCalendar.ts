@@ -1,14 +1,11 @@
-import { TurboModuleRegistry, type TurboModule } from 'react-native';
+import {
+  TurboModuleRegistry,
+  type CodegenTypes,
+  type TurboModule,
+} from 'react-native';
 
-type NativeEvent = {
-  title: string;
-  startDate: number;
-  endDate: number;
-  allDay?: boolean;
-  location?: string;
-  notes?: string;
-  url?: string;
-};
+/** Event built by `toNativeEvent`, passed as a plain object to native code. */
+type NativeEvent = CodegenTypes.UnsafeObject;
 
 type NativeEditorResult = {
   action: string;

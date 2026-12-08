@@ -3,17 +3,60 @@
 #import <EventKitUI/EventKitUI.h>
 #import <React/RCTUtils.h>
 
-static EKEvent *makeEvent(EKEventStore *store, NSString *title, double startDate, double endDate,
-                          BOOL allDay, NSString *location, NSString *notes, NSString *url)
+static id optional(NSDictionary *dict, NSString *key)
+{
+  id value = dict[key];
+  return value == NSNull.null ? nil : value;
+}
+
+static NSDate *dateFromMillis(NSNumber *millis)
+{
+  return [NSDate dateWithTimeIntervalSince1970:millis.doubleValue / 1000];
+}
+
+static EKRecurrenceRule *makeRecurrenceRule(NSDictionary *r)
+{
+  NSDictionary *frequencies = @{
+    @"daily" : @(EKRecurrenceFrequencyDaily),
+    @"weekly" : @(EKRecurrenceFrequencyWeekly),
+    @"monthly" : @(EKRecurrenceFrequencyMonthly),
+    @"yearly" : @(EKRecurrenceFrequencyYearly),
+  };
+  NSNumber *endDate = optional(r, @"endDate");
+  NSNumber *occurrences = optional(r, @"occurrences");
+  EKRecurrenceEnd *end = nil;
+  if (endDate) {
+    end = [EKRecurrenceEnd recurrenceEndWithEndDate:dateFromMillis(endDate)];
+  } else if (occurrences) {
+    end = [EKRecurrenceEnd recurrenceEndWithOccurrenceCount:occurrences.unsignedIntegerValue];
+  }
+  return [[EKRecurrenceRule alloc] initRecurrenceWithFrequency:(EKRecurrenceFrequency)[frequencies[r[@"frequency"]] integerValue]
+                                                       interval:[optional(r, @"interval") integerValue] ?: 1
+                                                            end:end];
+}
+
+static EKEvent *makeEvent(EKEventStore *store, NSDictionary *e)
 {
   EKEvent *event = [EKEvent eventWithEventStore:store];
-  event.title = title;
-  event.startDate = [NSDate dateWithTimeIntervalSince1970:startDate / 1000];
-  event.endDate = [NSDate dateWithTimeIntervalSince1970:endDate / 1000];
-  event.allDay = allDay;
-  event.location = location;
-  event.notes = notes;
+  event.title = e[@"title"];
+  event.startDate = dateFromMillis(e[@"startDate"]);
+  event.endDate = dateFromMillis(e[@"endDate"]);
+  event.allDay = [optional(e, @"allDay") boolValue];
+  NSString *timeZone = optional(e, @"timeZone");
+  if (timeZone && !event.allDay) {
+    event.timeZone = [NSTimeZone timeZoneWithName:timeZone];
+  }
+  event.location = optional(e, @"location");
+  event.notes = optional(e, @"notes");
+  NSString *url = optional(e, @"url");
   event.URL = url ? [NSURL URLWithString:url] : nil;
+  for (NSNumber *minutes in optional(e, @"alarms")) {
+    [event addAlarm:[EKAlarm alarmWithRelativeOffset:-minutes.doubleValue * 60]];
+  }
+  NSDictionary *recurrence = optional(e, @"recurrence");
+  if (recurrence) {
+    event.recurrenceRules = @[ makeRecurrenceRule(recurrence) ];
+  }
   return event;
 }
 
@@ -42,13 +85,11 @@ static BOOL canWriteEvents(void)
   return _store;
 }
 
-- (void)presentEventEditor:(JS::NativeAddToCalendar::NativeEvent &)event
+- (void)presentEventEditor:(NSDictionary *)event
                    resolve:(RCTPromiseResolveBlock)resolve
                     reject:(RCTPromiseRejectBlock)reject
 {
-  EKEvent *calendarEvent = makeEvent(self.store, event.title(), event.startDate(), event.endDate(),
-                                     event.allDay().value_or(false), event.location(),
-                                     event.notes(), event.url());
+  EKEvent *calendarEvent = makeEvent(self.store, event);
 
   dispatch_async(dispatch_get_main_queue(), ^{
     if (self->_resolve) {
@@ -118,9 +159,7 @@ static BOOL canWriteEvents(void)
 
   NSMutableArray<EKEvent *> *saved = [NSMutableArray new];
   for (NSDictionary *e in events) {
-    EKEvent *event = makeEvent(self.store, e[@"title"], [e[@"startDate"] doubleValue],
-                               [e[@"endDate"] doubleValue], [e[@"allDay"] boolValue],
-                               e[@"location"], e[@"notes"], e[@"url"]);
+    EKEvent *event = makeEvent(self.store, e);
     event.calendar = calendar;
 
     NSError *error;
