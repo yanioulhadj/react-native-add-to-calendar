@@ -47,6 +47,7 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
       putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, event.allDay)
       event.optString("location")?.let { putExtra(Events.EVENT_LOCATION, it) }
       event.description()?.let { putExtra(Events.DESCRIPTION, it) }
+      event.rrule()?.let { putExtra(Events.RRULE, it) }
     }
 
     try {

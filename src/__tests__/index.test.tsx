@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import NativeAddToCalendar from '../NativeAddToCalendar';
-import { addEvents, presentEventEditor } from '../index';
+import { addEvents, presentEventEditor, type Recurrence } from '../index';
 
 jest.mock('../NativeAddToCalendar', () => ({
   __esModule: true,
@@ -68,6 +68,42 @@ describe('presentEventEditor', () => {
         alarms: [-5],
       })
     ).rejects.toThrow('alarms must be 0 or more minutes');
+  });
+
+  it('converts the recurrence end date', async () => {
+    await presentEventEditor({
+      title: 'x',
+      startDate: '2026-12-24T10:00:00Z',
+      endDate: '2026-12-24T11:00:00Z',
+      recurrence: { frequency: 'weekly', endDate: '2027-03-01T00:00:00Z' },
+    });
+
+    expect(mockPresentEventEditor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recurrence: {
+          frequency: 'weekly',
+          endDate: Date.parse('2027-03-01T00:00:00Z'),
+        },
+      })
+    );
+  });
+
+  it.each<[Recurrence, string]>([
+    [{ frequency: 'daily', interval: 0 }, 'positive integers'],
+    [{ frequency: 'daily', occurrences: 1.5 }, 'positive integers'],
+    [
+      { frequency: 'daily', occurrences: 3, endDate: new Date() },
+      'either recurrence.endDate or occurrences',
+    ],
+  ])('rejects an invalid recurrence', async (recurrence, message) => {
+    await expect(
+      presentEventEditor({
+        title: 'x',
+        startDate: new Date(),
+        endDate: new Date(),
+        recurrence,
+      })
+    ).rejects.toThrow(message);
   });
 
   it('rejects an end date before the start date', async () => {

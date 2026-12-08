@@ -10,6 +10,17 @@ export type CalendarEvent = {
   url?: string;
   /** Reminders, in minutes before the start. */
   alarms?: number[];
+  recurrence?: Recurrence;
+};
+
+export type Recurrence = {
+  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /** Repeats every `interval` periods. Defaults to 1. */
+  interval?: number;
+  /** No occurrence starts after this date. Cannot be combined with `occurrences`. */
+  endDate?: Date | string;
+  /** Number of occurrences. Cannot be combined with `endDate`. */
+  occurrences?: number;
 };
 
 export type EditorResult = {
@@ -27,6 +38,29 @@ function toTimestamp(date: Date | string, field: string): number {
   return time;
 }
 
+function isPositiveInteger(value: number | undefined) {
+  return value === undefined || (Number.isInteger(value) && value > 0);
+}
+
+function toNativeRecurrence(recurrence: Recurrence) {
+  if (
+    !isPositiveInteger(recurrence.interval) ||
+    !isPositiveInteger(recurrence.occurrences)
+  ) {
+    throw new RangeError('interval and occurrences must be positive integers');
+  }
+  if (recurrence.endDate !== undefined && recurrence.occurrences) {
+    throw new TypeError('Use either recurrence.endDate or occurrences');
+  }
+  return {
+    ...recurrence,
+    endDate:
+      recurrence.endDate === undefined
+        ? undefined
+        : toTimestamp(recurrence.endDate, 'recurrence.endDate'),
+  };
+}
+
 function toNativeEvent(event: CalendarEvent) {
   const startDate = toTimestamp(event.startDate, 'startDate');
   const endDate = toTimestamp(event.endDate, 'endDate');
@@ -36,7 +70,8 @@ function toNativeEvent(event: CalendarEvent) {
   if (event.alarms?.some((m) => !Number.isFinite(m) || m < 0)) {
     throw new RangeError('alarms must be 0 or more minutes');
   }
-  return { ...event, startDate, endDate };
+  const recurrence = event.recurrence && toNativeRecurrence(event.recurrence);
+  return { ...event, startDate, endDate, recurrence };
 }
 
 /**

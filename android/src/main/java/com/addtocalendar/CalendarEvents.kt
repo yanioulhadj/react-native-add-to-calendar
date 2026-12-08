@@ -8,19 +8,32 @@ import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Reminders
 import com.facebook.react.bridge.ReadableMap
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
 
-internal val ReadableMap.allDay get() = hasKey("allDay") && getBoolean("allDay")
+private fun ReadableMap.has(key: String) = hasKey(key) && !isNull(key)
 
-internal fun ReadableMap.optString(key: String) = if (hasKey(key) && !isNull(key)) getString(key) else null
+internal val ReadableMap.allDay get() = has("allDay") && getBoolean("allDay")
+
+internal fun ReadableMap.optString(key: String) = if (has(key)) getString(key) else null
 
 internal fun ReadableMap.alarms(): List<Int> =
-  if (hasKey("alarms") && !isNull("alarms")) {
-    getArray("alarms")!!.toArrayList().map { (it as Number).toInt() }
-  } else {
-    emptyList()
-  }
+  if (has("alarms")) getArray("alarms")!!.toArrayList().map { (it as Number).toInt() } else emptyList()
+
+/** Builds an RFC 5545 rule, e.g. `FREQ=WEEKLY;INTERVAL=2;COUNT=5`. */
+internal fun ReadableMap.rrule(): String? {
+  if (!has("recurrence")) return null
+  val recurrence = getMap("recurrence")!!
+  return buildList {
+    add("FREQ=${recurrence.getString("frequency")!!.uppercase()}")
+    if (recurrence.has("interval")) add("INTERVAL=${recurrence.getInt("interval")}")
+    if (recurrence.has("occurrences")) add("COUNT=${recurrence.getInt("occurrences")}")
+    if (recurrence.has("endDate")) add("UNTIL=${formatUntil(recurrence.getDouble("endDate").toLong(), allDay)}")
+  }.joinToString(";")
+}
 
 internal fun ReadableMap.description() =
   listOfNotNull(optString("notes"), optString("url")).joinToString("\n\n").ifEmpty { null }
@@ -68,7 +81,14 @@ private fun ReadableMap.toValues(calendarId: Long) = ContentValues().apply {
   put(Events.CALENDAR_ID, calendarId)
   put(Events.TITLE, getString("title"))
   put(Events.DTSTART, start)
-  put(Events.DTEND, end)
+  // Recurring events need a duration instead of an end date.
+  val rrule = rrule()
+  if (rrule == null) {
+    put(Events.DTEND, end)
+  } else {
+    put(Events.RRULE, rrule)
+    put(Events.DURATION, if (allDay) "P${(end - start) / DAY_IN_MILLIS}D" else "P${(end - start) / 1000}S")
+  }
   put(Events.ALL_DAY, if (allDay) 1 else 0)
   put(Events.HAS_ALARM, if (alarms().isEmpty()) 0 else 1)
   put(Events.EVENT_TIMEZONE, if (allDay) "UTC" else TimeZone.getDefault().id)
@@ -83,6 +103,13 @@ private fun utcMidnight(time: Long): Long {
     clear()
     set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
   }.timeInMillis
+}
+
+private fun formatUntil(time: Long, allDay: Boolean): String {
+  if (allDay) return SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(time))
+  return SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US)
+    .apply { timeZone = TimeZone.getTimeZone("UTC") }
+    .format(Date(time))
 }
 
 private const val DAY_IN_MILLIS = 24 * 60 * 60 * 1000L
