@@ -46,7 +46,7 @@ export default function App() {
         ...sampleEvent('Standup', 24),
         recurrence: { frequency: 'weekly', occurrences: 4 },
       },
-      sampleEvent('Retrospective', 48),
+      { ...sampleEvent('Retrospective', 48), timeZone: 'America/New_York' },
     ]);
   });
 

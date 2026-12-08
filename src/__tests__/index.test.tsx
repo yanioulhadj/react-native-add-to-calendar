@@ -106,6 +106,17 @@ describe('presentEventEditor', () => {
     ).rejects.toThrow(message);
   });
 
+  it('rejects an unknown time zone', async () => {
+    await expect(
+      presentEventEditor({
+        title: 'x',
+        startDate: new Date(),
+        endDate: new Date(),
+        timeZone: 'Mars/Olympus',
+      })
+    ).rejects.toThrow('Invalid timeZone');
+  });
+
   it('rejects an end date before the start date', async () => {
     await expect(
       presentEventEditor({

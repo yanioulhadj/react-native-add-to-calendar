@@ -48,6 +48,7 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
       event.optString("location")?.let { putExtra(Events.EVENT_LOCATION, it) }
       event.description()?.let { putExtra(Events.DESCRIPTION, it) }
       event.rrule()?.let { putExtra(Events.RRULE, it) }
+      event.optString("timeZone")?.let { putExtra(Events.EVENT_TIMEZONE, it) }
     }
 
     try {

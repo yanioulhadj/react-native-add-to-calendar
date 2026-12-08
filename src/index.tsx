@@ -11,6 +11,8 @@ export type CalendarEvent = {
   /** Reminders, in minutes before the start. */
   alarms?: number[];
   recurrence?: Recurrence;
+  /** IANA time zone of the event, e.g. `America/New_York`. Defaults to the device time zone. */
+  timeZone?: string;
 };
 
 export type Recurrence = {
@@ -36,6 +38,15 @@ function toTimestamp(date: Date | string, field: string): number {
     throw new TypeError(`Invalid ${field}: ${String(date)}`);
   }
   return time;
+}
+
+function isValidTimeZone(timeZone: string) {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function isPositiveInteger(value: number | undefined) {
@@ -69,6 +80,9 @@ function toNativeEvent(event: CalendarEvent) {
   }
   if (event.alarms?.some((m) => !Number.isFinite(m) || m < 0)) {
     throw new RangeError('alarms must be 0 or more minutes');
+  }
+  if (event.timeZone !== undefined && !isValidTimeZone(event.timeZone)) {
+    throw new RangeError(`Invalid timeZone: ${event.timeZone}`);
   }
   const recurrence = event.recurrence && toNativeRecurrence(event.recurrence);
   return { ...event, startDate, endDate, recurrence };
