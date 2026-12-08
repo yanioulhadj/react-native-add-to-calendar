@@ -62,18 +62,45 @@ if ((await requestPermission()) === 'granted') {
 
 ### `CalendarEvent`
 
-| Field       | Type             | Required |
-| ----------- | ---------------- | -------- |
-| `title`     | `string`         | yes      |
-| `startDate` | `Date \| string` | yes      |
-| `endDate`   | `Date \| string` | yes      |
-| `allDay`    | `boolean`        | no       |
-| `location`  | `string`         | no       |
-| `notes`     | `string`         | no       |
-| `url`       | `string`         | no       |
+| Field        | Type             | Required |
+| ------------ | ---------------- | -------- |
+| `title`      | `string`         | yes      |
+| `startDate`  | `Date \| string` | yes      |
+| `endDate`    | `Date \| string` | yes      |
+| `allDay`     | `boolean`        | no       |
+| `location`   | `string`         | no       |
+| `notes`      | `string`         | no       |
+| `url`        | `string`         | no       |
+| `alarms`     | `number[]`       | no       |
+| `recurrence` | `Recurrence`     | no       |
+| `timeZone`   | `string`         | no       |
 
 All-day events cover every day from `startDate` to `endDate`, both included.
 On Android, `url` is appended to the description, as calendar events have no URL field.
+
+`alarms` are reminders in minutes before the start, e.g. `[10, 60]`. The Android editor does not support them, they are only saved by `addEvents`.
+
+`timeZone` is an IANA time zone, e.g. `America/New_York`, defaulting to the device one. Dates stay absolute instants: to create an event at 10:00 in New York, pass `'2026-12-24T10:00:00-05:00'`. It is ignored for all-day events.
+
+### `Recurrence`
+
+```ts
+const event = {
+  title: 'Standup',
+  startDate: new Date('2026-12-28T09:30:00'),
+  endDate: new Date('2026-12-28T09:45:00'),
+  recurrence: { frequency: 'weekly', occurrences: 10 },
+};
+```
+
+| Field         | Type                                           | Required |
+| ------------- | ---------------------------------------------- | -------- |
+| `frequency`   | `'daily' \| 'weekly' \| 'monthly' \| 'yearly'` | yes      |
+| `interval`    | `number`                                       | no       |
+| `endDate`     | `Date \| string`                               | no       |
+| `occurrences` | `number`                                       | no       |
+
+`interval` repeats the event every N periods, 1 by default. No occurrence starts after `endDate`. Use either `endDate` or `occurrences`; without both, the event repeats forever.
 
 ### `presentEventEditor(event)`
 
