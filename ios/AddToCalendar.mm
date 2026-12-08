@@ -42,6 +42,10 @@ static EKEvent *makeEvent(EKEventStore *store, NSDictionary *e)
   event.startDate = dateFromMillis(e[@"startDate"]);
   event.endDate = dateFromMillis(e[@"endDate"]);
   event.allDay = [optional(e, @"allDay") boolValue];
+  NSString *timeZone = optional(e, @"timeZone");
+  if (timeZone && !event.allDay) {
+    event.timeZone = [NSTimeZone timeZoneWithName:timeZone];
+  }
   event.location = optional(e, @"location");
   event.notes = optional(e, @"notes");
   NSString *url = optional(e, @"url");

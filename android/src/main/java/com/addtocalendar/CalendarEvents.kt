@@ -91,7 +91,7 @@ private fun ReadableMap.toValues(calendarId: Long) = ContentValues().apply {
   }
   put(Events.ALL_DAY, if (allDay) 1 else 0)
   put(Events.HAS_ALARM, if (alarms().isEmpty()) 0 else 1)
-  put(Events.EVENT_TIMEZONE, if (allDay) "UTC" else TimeZone.getDefault().id)
+  put(Events.EVENT_TIMEZONE, if (allDay) "UTC" else optString("timeZone") ?: TimeZone.getDefault().id)
   optString("location")?.let { put(Events.EVENT_LOCATION, it) }
   description()?.let { put(Events.DESCRIPTION, it) }
 }
