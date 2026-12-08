@@ -46,6 +46,30 @@ describe('presentEventEditor', () => {
     expect(mockPresentEventEditor).not.toHaveBeenCalled();
   });
 
+  it('passes alarms through', async () => {
+    await presentEventEditor({
+      title: 'x',
+      startDate: '2026-12-24T10:00:00Z',
+      endDate: '2026-12-24T11:00:00Z',
+      alarms: [0, 30],
+    });
+
+    expect(mockPresentEventEditor).toHaveBeenCalledWith(
+      expect.objectContaining({ alarms: [0, 30] })
+    );
+  });
+
+  it('rejects negative alarms', async () => {
+    await expect(
+      presentEventEditor({
+        title: 'x',
+        startDate: new Date(),
+        endDate: new Date(),
+        alarms: [-5],
+      })
+    ).rejects.toThrow('alarms must be 0 or more minutes');
+  });
+
   it('rejects an end date before the start date', async () => {
     await expect(
       presentEventEditor({

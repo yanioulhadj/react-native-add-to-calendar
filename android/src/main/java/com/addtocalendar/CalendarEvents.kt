@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
+import android.provider.CalendarContract.Reminders
 import com.facebook.react.bridge.ReadableMap
 import java.util.Calendar
 import java.util.TimeZone
@@ -14,15 +15,35 @@ internal val ReadableMap.allDay get() = hasKey("allDay") && getBoolean("allDay")
 
 internal fun ReadableMap.optString(key: String) = if (hasKey(key) && !isNull(key)) getString(key) else null
 
+internal fun ReadableMap.alarms(): List<Int> =
+  if (hasKey("alarms") && !isNull("alarms")) {
+    getArray("alarms")!!.toArrayList().map { (it as Number).toInt() }
+  } else {
+    emptyList()
+  }
+
 internal fun ReadableMap.description() =
   listOfNotNull(optString("notes"), optString("url")).joinToString("\n\n").ifEmpty { null }
 
-/** Inserts `events` into the calendar and returns their ids. */
+/** Inserts `events` and their reminders into the calendar, and returns the event ids. */
 internal fun ContentResolver.insertEvents(calendarId: Long, events: List<ReadableMap>): List<String> {
-  val operations = events.map {
-    ContentProviderOperation.newInsert(Events.CONTENT_URI).withValues(it.toValues(calendarId)).build()
+  val operations = ArrayList<ContentProviderOperation>()
+  val eventIndexes = events.map { event ->
+    val index = operations.size
+    operations += ContentProviderOperation.newInsert(Events.CONTENT_URI)
+      .withValues(event.toValues(calendarId))
+      .build()
+    event.alarms().forEach { minutes ->
+      operations += ContentProviderOperation.newInsert(Reminders.CONTENT_URI)
+        .withValueBackReference(Reminders.EVENT_ID, index)
+        .withValue(Reminders.MINUTES, minutes)
+        .withValue(Reminders.METHOD, Reminders.METHOD_ALERT)
+        .build()
+    }
+    index
   }
-  return applyBatch(CalendarContract.AUTHORITY, ArrayList(operations)).map { it.uri!!.lastPathSegment!! }
+  val results = applyBatch(CalendarContract.AUTHORITY, operations)
+  return eventIndexes.map { results[it].uri!!.lastPathSegment!! }
 }
 
 /** Returns the primary visible calendar the app can write to. */
@@ -49,6 +70,7 @@ private fun ReadableMap.toValues(calendarId: Long) = ContentValues().apply {
   put(Events.DTSTART, start)
   put(Events.DTEND, end)
   put(Events.ALL_DAY, if (allDay) 1 else 0)
+  put(Events.HAS_ALARM, if (alarms().isEmpty()) 0 else 1)
   put(Events.EVENT_TIMEZONE, if (allDay) "UTC" else TimeZone.getDefault().id)
   optString("location")?.let { put(Events.EVENT_LOCATION, it) }
   description()?.let { put(Events.DESCRIPTION, it) }
