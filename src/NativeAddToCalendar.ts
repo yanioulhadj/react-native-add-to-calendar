@@ -24,7 +24,10 @@ export interface Spec extends TurboModule {
   presentEventEditor(event: NativeEvent): Promise<NativeEditorResult>;
   requestPermission(access: string): Promise<string>;
   getCalendars(): Promise<NativeCalendar[]>;
-  addEvents(events: NativeEvent[]): Promise<string[]>;
+  addEvents(
+    events: NativeEvent[],
+    calendarId: string | null
+  ): Promise<string[]>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('AddToCalendar');
