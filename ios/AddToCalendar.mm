@@ -190,6 +190,7 @@ static NSString *hexColor(CGColorRef color)
 }
 
 - (void)addEvents:(NSArray *)events
+       calendarId:(NSString *)calendarId
           resolve:(RCTPromiseResolveBlock)resolve
            reject:(RCTPromiseRejectBlock)reject
 {
@@ -198,7 +199,12 @@ static NSString *hexColor(CGColorRef color)
     return;
   }
 
-  EKCalendar *calendar = self.store.defaultCalendarForNewEvents;
+  EKCalendar *calendar = calendarId ? [self.store calendarWithIdentifier:calendarId]
+                                    : self.store.defaultCalendarForNewEvents;
+  if (calendarId && !calendar.allowsContentModifications) {
+    reject(@"E_CALENDAR_NOT_FOUND", @"No writable calendar with this id", nil);
+    return;
+  }
   if (!calendar) {
     reject(@"E_NO_CALENDAR", @"No writable calendar", nil);
     return;

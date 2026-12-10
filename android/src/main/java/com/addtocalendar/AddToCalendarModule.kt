@@ -91,16 +91,21 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
     promise.resolve(calendars)
   }
 
-  override fun addEvents(events: ReadableArray, promise: Promise) {
+  override fun addEvents(events: ReadableArray, calendarId: String?, promise: Promise) {
     if (!hasPermissions()) {
       return promise.reject("E_PERMISSION_DENIED", "Calendar access denied")
     }
     val resolver = reactApplicationContext.contentResolver
-    val calendarId = resolver.writableCalendars().firstOrNull()?.id
-      ?: return promise.reject("E_NO_CALENDAR", "No writable calendar")
+    val calendars = resolver.writableCalendars()
+    val calendar = if (calendarId == null) {
+      calendars.firstOrNull() ?: return promise.reject("E_NO_CALENDAR", "No writable calendar")
+    } else {
+      calendars.find { it.id.toString() == calendarId }
+        ?: return promise.reject("E_CALENDAR_NOT_FOUND", "No writable calendar with this id")
+    }
     try {
       val maps = (0 until events.size()).map { events.getMap(it)!! }
-      val ids = resolver.insertEvents(calendarId, maps)
+      val ids = resolver.insertEvents(calendar.id, maps)
       promise.resolve(Arguments.fromList(ids))
     } catch (e: Exception) {
       promise.reject("E_SAVE_FAILED", e.message, e)

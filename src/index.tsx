@@ -41,6 +41,11 @@ export type Calendar = {
   isDefault: boolean;
 };
 
+export type AddEventsOptions = {
+  /** Calendar to save the events to, from `getCalendars`. Defaults to the default calendar. */
+  calendarId?: string;
+};
+
 export type PermissionStatus = 'granted' | 'denied';
 
 export type PermissionOptions = {
@@ -129,11 +134,14 @@ export async function requestPermission({
 }
 
 /**
- * Saves `events` to the default calendar without any UI.
+ * Saves `events` without any UI, to the default calendar unless `calendarId` is given.
  * Resolves with the identifiers of the created events.
  */
-export async function addEvents(events: CalendarEvent[]): Promise<string[]> {
-  return AddToCalendar.addEvents(events.map(toNativeEvent));
+export async function addEvents(
+  events: CalendarEvent[],
+  { calendarId }: AddEventsOptions = {}
+): Promise<string[]> {
+  return AddToCalendar.addEvents(events.map(toNativeEvent), calendarId ?? null);
 }
 
 /**

@@ -162,20 +162,28 @@ describe('addEvents', () => {
       },
     ]);
 
-    expect(mockAddEvents).toHaveBeenCalledWith([
-      {
-        title: 'A',
-        startDate: Date.parse('2026-12-24T10:00:00Z'),
-        endDate: Date.parse('2026-12-24T11:00:00Z'),
-      },
-      {
-        title: 'B',
-        startDate: Date.parse('2026-12-25T10:00:00Z'),
-        endDate: Date.parse('2026-12-25T11:00:00Z'),
-        allDay: true,
-      },
-    ]);
+    expect(mockAddEvents).toHaveBeenCalledWith(
+      [
+        {
+          title: 'A',
+          startDate: Date.parse('2026-12-24T10:00:00Z'),
+          endDate: Date.parse('2026-12-24T11:00:00Z'),
+        },
+        {
+          title: 'B',
+          startDate: Date.parse('2026-12-25T10:00:00Z'),
+          endDate: Date.parse('2026-12-25T11:00:00Z'),
+          allDay: true,
+        },
+      ],
+      null
+    );
     expect(ids).toEqual(['1', '2']);
+  });
+
+  it('passes the target calendar', async () => {
+    await addEvents([], { calendarId: 'work' });
+    expect(mockAddEvents).toHaveBeenCalledWith([], 'work');
   });
 
   it('saves nothing when one event is invalid', async () => {

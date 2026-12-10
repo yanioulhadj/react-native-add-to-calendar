@@ -58,11 +58,26 @@ export default function App() {
     return getCalendars();
   });
 
+  const saveToLastCalendar = run(async () => {
+    if ((await requestPermission({ access: 'full' })) !== 'granted') {
+      return 'Permission denied';
+    }
+    const calendar = (await getCalendars()).at(-1);
+    if (!calendar) {
+      return 'No calendar';
+    }
+    const ids = await addEvents([sampleEvent('Lunch', 72)], {
+      calendarId: calendar.id,
+    });
+    return { calendar: calendar.title, ids };
+  });
+
   return (
     <View style={styles.container}>
       <Button title="Open event editor" onPress={openEditor} />
       <Button title="Add two events" onPress={saveEvents} />
       <Button title="List calendars" onPress={listCalendars} />
+      <Button title="Add to last calendar" onPress={saveToLastCalendar} />
       <Text testID="status">{status}</Text>
     </View>
   );
