@@ -1,17 +1,31 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import NativeAddToCalendar from '../NativeAddToCalendar';
-import { addEvents, presentEventEditor, type Recurrence } from '../index';
+import {
+  addEvents,
+  presentEventEditor,
+  requestPermission,
+  type Recurrence,
+} from '../index';
 
 jest.mock('../NativeAddToCalendar', () => ({
   __esModule: true,
-  default: { presentEventEditor: jest.fn(), addEvents: jest.fn() },
+  default: {
+    presentEventEditor: jest.fn(),
+    requestPermission: jest.fn(),
+    getCalendars: jest.fn(),
+    addEvents: jest.fn(),
+    removeEvents: jest.fn(),
+  },
 }));
 
 const mockPresentEventEditor = jest.mocked(
   NativeAddToCalendar.presentEventEditor
 );
 const mockAddEvents = jest.mocked(NativeAddToCalendar.addEvents);
+const mockRequestPermission = jest.mocked(
+  NativeAddToCalendar.requestPermission
+);
 
 describe('presentEventEditor', () => {
   beforeEach(() => {
@@ -149,20 +163,28 @@ describe('addEvents', () => {
       },
     ]);
 
-    expect(mockAddEvents).toHaveBeenCalledWith([
-      {
-        title: 'A',
-        startDate: Date.parse('2026-12-24T10:00:00Z'),
-        endDate: Date.parse('2026-12-24T11:00:00Z'),
-      },
-      {
-        title: 'B',
-        startDate: Date.parse('2026-12-25T10:00:00Z'),
-        endDate: Date.parse('2026-12-25T11:00:00Z'),
-        allDay: true,
-      },
-    ]);
+    expect(mockAddEvents).toHaveBeenCalledWith(
+      [
+        {
+          title: 'A',
+          startDate: Date.parse('2026-12-24T10:00:00Z'),
+          endDate: Date.parse('2026-12-24T11:00:00Z'),
+        },
+        {
+          title: 'B',
+          startDate: Date.parse('2026-12-25T10:00:00Z'),
+          endDate: Date.parse('2026-12-25T11:00:00Z'),
+          allDay: true,
+        },
+      ],
+      null
+    );
     expect(ids).toEqual(['1', '2']);
+  });
+
+  it('passes the target calendar', async () => {
+    await addEvents([], { calendarId: 'work' });
+    expect(mockAddEvents).toHaveBeenCalledWith([], 'work');
   });
 
   it('saves nothing when one event is invalid', async () => {
@@ -173,5 +195,22 @@ describe('addEvents', () => {
       ])
     ).rejects.toThrow('Invalid startDate');
     expect(mockAddEvents).not.toHaveBeenCalled();
+  });
+});
+
+describe('requestPermission', () => {
+  beforeEach(() => {
+    mockRequestPermission.mockReset();
+    mockRequestPermission.mockResolvedValue('granted');
+  });
+
+  it('requests write access by default', async () => {
+    expect(await requestPermission()).toBe('granted');
+    expect(mockRequestPermission).toHaveBeenCalledWith('write');
+  });
+
+  it('requests full access', async () => {
+    await requestPermission({ access: 'full' });
+    expect(mockRequestPermission).toHaveBeenCalledWith('full');
   });
 });

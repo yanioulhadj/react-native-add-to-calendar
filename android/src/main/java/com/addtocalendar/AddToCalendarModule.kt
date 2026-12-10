@@ -60,7 +60,8 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
     }
   }
 
-  override fun requestPermission(promise: Promise) {
+  // Android has no write-only access, so `access` is ignored.
+  override fun requestPermission(access: String, promise: Promise) {
     if (hasPermissions()) return promise.resolve("granted")
     val activity = reactApplicationContext.currentActivity as? PermissionAwareActivity
       ?: return promise.reject("E_NO_ACTIVITY", "No activity to request the permission")
@@ -73,17 +74,52 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
     }
   }
 
-  override fun addEvents(events: ReadableArray, promise: Promise) {
+  override fun getCalendars(promise: Promise) {
+    if (!hasPermissions()) {
+      return promise.reject("E_PERMISSION_DENIED", "Calendar access denied")
+    }
+    val calendars = Arguments.createArray()
+    reactApplicationContext.contentResolver.writableCalendars().forEachIndexed { index, calendar ->
+      calendars.pushMap(Arguments.createMap().apply {
+        putString("id", calendar.id.toString())
+        putString("title", calendar.title)
+        putString("color", "#%06X".format(calendar.color and 0xFFFFFF))
+        putString("account", calendar.account)
+        putBoolean("isDefault", index == 0)
+      })
+    }
+    promise.resolve(calendars)
+  }
+
+  override fun addEvents(events: ReadableArray, calendarId: String?, promise: Promise) {
     if (!hasPermissions()) {
       return promise.reject("E_PERMISSION_DENIED", "Calendar access denied")
     }
     val resolver = reactApplicationContext.contentResolver
-    val calendarId = resolver.findWritableCalendar()
-      ?: return promise.reject("E_NO_CALENDAR", "No writable calendar")
+    val calendars = resolver.writableCalendars()
+    val calendar = if (calendarId == null) {
+      calendars.firstOrNull() ?: return promise.reject("E_NO_CALENDAR", "No writable calendar")
+    } else {
+      calendars.find { it.id.toString() == calendarId }
+        ?: return promise.reject("E_CALENDAR_NOT_FOUND", "No writable calendar with this id")
+    }
     try {
       val maps = (0 until events.size()).map { events.getMap(it)!! }
-      val ids = resolver.insertEvents(calendarId, maps)
+      val ids = resolver.insertEvents(calendar.id, maps)
       promise.resolve(Arguments.fromList(ids))
+    } catch (e: Exception) {
+      promise.reject("E_SAVE_FAILED", e.message, e)
+    }
+  }
+
+  override fun removeEvents(ids: ReadableArray, promise: Promise) {
+    if (!hasPermissions()) {
+      return promise.reject("E_PERMISSION_DENIED", "Calendar access denied")
+    }
+    try {
+      val eventIds = ids.toArrayList().mapNotNull { (it as? String)?.toLongOrNull() }
+      reactApplicationContext.contentResolver.deleteEvents(eventIds)
+      promise.resolve(null)
     } catch (e: Exception) {
       promise.reject("E_SAVE_FAILED", e.message, e)
     }

@@ -34,6 +34,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Show and update your calendars</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Add events to your calendar</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>

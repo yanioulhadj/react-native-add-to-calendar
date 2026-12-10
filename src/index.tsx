@@ -30,7 +30,28 @@ export type EditorResult = {
   eventId?: string;
 };
 
+export type Calendar = {
+  id: string;
+  title: string;
+  /** Hex color, e.g. `#1BADF8`. */
+  color: string;
+  /** Account or source of the calendar, e.g. `iCloud`. */
+  account: string;
+  /** Whether `addEvents` uses this calendar by default. */
+  isDefault: boolean;
+};
+
+export type AddEventsOptions = {
+  /** Calendar to save the events to, from `getCalendars`. Defaults to the default calendar. */
+  calendarId?: string;
+};
+
 export type PermissionStatus = 'granted' | 'denied';
+
+export type PermissionOptions = {
+  /** `write` is enough to add events, `full` is needed to read calendars and remove events. */
+  access?: 'write' | 'full';
+};
 
 function toTimestamp(date: Date | string, field: string): number {
   const time = new Date(date).getTime();
@@ -101,18 +122,41 @@ export async function presentEventEditor(
 }
 
 /**
- * Requests the permission needed by `addEvents`.
- * Write-only access on iOS 17+, read and write access on Android.
+ * Requests calendar access, write-only by default.
+ * On iOS 17+, `full` access is needed to read calendars and remove events.
+ * Android always requests read and write access.
  */
-export async function requestPermission(): Promise<PermissionStatus> {
-  const status = await AddToCalendar.requestPermission();
+export async function requestPermission({
+  access = 'write',
+}: PermissionOptions = {}): Promise<PermissionStatus> {
+  const status = await AddToCalendar.requestPermission(access);
   return status as PermissionStatus;
 }
 
 /**
- * Saves `events` to the default calendar without any UI.
+ * Saves `events` without any UI, to the default calendar unless `calendarId` is given.
  * Resolves with the identifiers of the created events.
  */
-export async function addEvents(events: CalendarEvent[]): Promise<string[]> {
-  return AddToCalendar.addEvents(events.map(toNativeEvent));
+export async function addEvents(
+  events: CalendarEvent[],
+  { calendarId }: AddEventsOptions = {}
+): Promise<string[]> {
+  return AddToCalendar.addEvents(events.map(toNativeEvent), calendarId ?? null);
+}
+
+/**
+ * Lists the calendars the app can write to.
+ * Requires `full` access on iOS 17+.
+ */
+export async function getCalendars(): Promise<Calendar[]> {
+  return AddToCalendar.getCalendars();
+}
+
+/**
+ * Removes the events with these identifiers, with all their occurrences.
+ * Identifiers of events that no longer exist are ignored.
+ * Requires `full` access on iOS 17+.
+ */
+export async function removeEvents(ids: string[]): Promise<void> {
+  return AddToCalendar.removeEvents(ids);
 }

@@ -69,6 +69,23 @@ static BOOL canWriteEvents(void)
   return status == EKAuthorizationStatusAuthorized;
 }
 
+static BOOL hasFullAccess(void)
+{
+  EKAuthorizationStatus status = [EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent];
+  if (@available(iOS 17.0, *)) {
+    return status == EKAuthorizationStatusFullAccess;
+  }
+  return status == EKAuthorizationStatusAuthorized;
+}
+
+static NSString *hexColor(CGColorRef color)
+{
+  CGFloat red = 0, green = 0, blue = 0;
+  [[UIColor colorWithCGColor:color] getRed:&red green:&green blue:&blue alpha:nil];
+  return [NSString stringWithFormat:@"#%02lX%02lX%02lX", lround(red * 255), lround(green * 255),
+                                    lround(blue * 255)];
+}
+
 @interface AddToCalendar () <EKEventEditViewDelegate>
 @end
 
@@ -130,19 +147,50 @@ static BOOL canWriteEvents(void)
   });
 }
 
-- (void)requestPermission:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+- (void)requestPermission:(NSString *)access
+                  resolve:(RCTPromiseResolveBlock)resolve
+                   reject:(RCTPromiseRejectBlock)reject
 {
   void (^completion)(BOOL, NSError *) = ^(BOOL granted, NSError *error) {
     resolve(granted ? @"granted" : @"denied");
   };
   if (@available(iOS 17.0, *)) {
-    [self.store requestWriteOnlyAccessToEventsWithCompletion:completion];
+    if ([access isEqualToString:@"full"]) {
+      [self.store requestFullAccessToEventsWithCompletion:completion];
+    } else {
+      [self.store requestWriteOnlyAccessToEventsWithCompletion:completion];
+    }
   } else {
     [self.store requestAccessToEntityType:EKEntityTypeEvent completion:completion];
   }
 }
 
+- (void)getCalendars:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  if (!hasFullAccess()) {
+    reject(@"E_PERMISSION_DENIED", @"Full calendar access is required", nil);
+    return;
+  }
+
+  NSString *defaultId = self.store.defaultCalendarForNewEvents.calendarIdentifier;
+  NSMutableArray *calendars = [NSMutableArray new];
+  for (EKCalendar *calendar in [self.store calendarsForEntityType:EKEntityTypeEvent]) {
+    if (!calendar.allowsContentModifications) {
+      continue;
+    }
+    [calendars addObject:@{
+      @"id" : calendar.calendarIdentifier,
+      @"title" : calendar.title,
+      @"color" : hexColor(calendar.CGColor),
+      @"account" : calendar.source.title ?: @"",
+      @"isDefault" : @([calendar.calendarIdentifier isEqualToString:defaultId]),
+    }];
+  }
+  resolve(calendars);
+}
+
 - (void)addEvents:(NSArray *)events
+       calendarId:(NSString *)calendarId
           resolve:(RCTPromiseResolveBlock)resolve
            reject:(RCTPromiseRejectBlock)reject
 {
@@ -151,7 +199,12 @@ static BOOL canWriteEvents(void)
     return;
   }
 
-  EKCalendar *calendar = self.store.defaultCalendarForNewEvents;
+  EKCalendar *calendar = calendarId ? [self.store calendarWithIdentifier:calendarId]
+                                    : self.store.defaultCalendarForNewEvents;
+  if (calendarId && !calendar.allowsContentModifications) {
+    reject(@"E_CALENDAR_NOT_FOUND", @"No writable calendar with this id", nil);
+    return;
+  }
   if (!calendar) {
     reject(@"E_NO_CALENDAR", @"No writable calendar", nil);
     return;
@@ -178,6 +231,38 @@ static BOOL canWriteEvents(void)
     return;
   }
   resolve([saved valueForKey:@"eventIdentifier"]);
+}
+
+- (void)removeEvents:(NSArray *)ids
+              resolve:(RCTPromiseResolveBlock)resolve
+               reject:(RCTPromiseRejectBlock)reject
+{
+  if (!hasFullAccess()) {
+    reject(@"E_PERMISSION_DENIED", @"Full calendar access is required", nil);
+    return;
+  }
+
+  for (NSString *eventId in ids) {
+    EKEvent *event = [self.store eventWithIdentifier:eventId];
+    if (!event) {
+      continue;
+    }
+    // The first occurrence is returned, so future events cover the whole series.
+    NSError *error;
+    if (![self.store removeEvent:event span:EKSpanFutureEvents commit:NO error:&error]) {
+      [self.store reset];
+      reject(@"E_SAVE_FAILED", error.localizedDescription, error);
+      return;
+    }
+  }
+
+  NSError *error;
+  if (![self.store commit:&error]) {
+    [self.store reset];
+    reject(@"E_SAVE_FAILED", error.localizedDescription, error);
+    return;
+  }
+  resolve(nil);
 }
 
 - (void)eventEditViewController:(EKEventEditViewController *)controller
