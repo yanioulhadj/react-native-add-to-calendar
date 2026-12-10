@@ -2,6 +2,7 @@ package com.addtocalendar
 
 import android.content.ContentProviderOperation
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
@@ -57,6 +58,14 @@ internal fun ContentResolver.insertEvents(calendarId: Long, events: List<Readabl
   }
   val results = applyBatch(CalendarContract.AUTHORITY, operations)
   return eventIndexes.map { results[it].uri!!.lastPathSegment!! }
+}
+
+/** Deletes the events with these ids, ignoring unknown ones. */
+internal fun ContentResolver.deleteEvents(ids: List<Long>) {
+  val operations = ids.map {
+    ContentProviderOperation.newDelete(ContentUris.withAppendedId(Events.CONTENT_URI, it)).build()
+  }
+  applyBatch(CalendarContract.AUTHORITY, ArrayList(operations))
 }
 
 internal data class CalendarInfo(val id: Long, val title: String, val color: Int, val account: String)

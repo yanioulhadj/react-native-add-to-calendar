@@ -28,6 +28,7 @@ export interface Spec extends TurboModule {
     events: NativeEvent[],
     calendarId: string | null
   ): Promise<string[]>;
+  removeEvents(ids: string[]): Promise<void>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('AddToCalendar');
