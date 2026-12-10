@@ -4,6 +4,7 @@ Add events to the native calendar on iOS and Android, for bare React Native apps
 
 - Native event editor, prefilled with your event, without any permission on iOS 17+ and Android
 - Batch insertion without UI, with write-only access on iOS 17+
+- Calendar listing, target calendar and event removal, with full access
 - New Architecture (Turbo Module)
 
 ## Installation
@@ -15,14 +16,17 @@ cd ios && pod install
 
 ### Permissions
 
-Only needed for `addEvents`, or for `presentEventEditor` before iOS 17.
+Only needed for `addEvents`, `getCalendars` and `removeEvents`, or for `presentEventEditor` before iOS 17.
 
 iOS, in `Info.plist`:
 
 ```xml
-<!-- iOS 17+ -->
+<!-- iOS 17+, write-only access -->
 <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 <string>Add events to your calendar</string>
+<!-- iOS 17+, full access, only if you use getCalendars or removeEvents -->
+<key>NSCalendarsFullAccessUsageDescription</key>
+<string>Show and update your calendars</string>
 <!-- Before iOS 17 -->
 <key>NSCalendarsUsageDescription</key>
 <string>Add events to your calendar</string>
@@ -111,14 +115,35 @@ Resolves with:
 - `action`: `'saved'` or `'canceled'` on iOS. Always `'unknown'` on Android, since calendar apps do not report the outcome.
 - `eventId`: identifier of the saved event on iOS, when available. From iOS 17 the editor runs without calendar access, so it may be missing.
 
-### `requestPermission()`
+### `requestPermission(options?)`
 
-Asks for the access needed by `addEvents`: write-only on iOS 17+, full access before, read and write on Android. Resolves with `'granted'` or `'denied'`.
+Asks for calendar access and resolves with `'granted'` or `'denied'`.
 
-### `addEvents(events)`
+- `access: 'write'` (default) is enough for `addEvents`: write-only on iOS 17+.
+- `access: 'full'` is needed by `getCalendars` and `removeEvents` on iOS 17+.
 
-Saves the events to the default calendar, without any UI. Resolves with the identifiers of the created events.
+Before iOS 17, both request full access. Android always requests read and write access.
+
+### `getCalendars()`
+
+Resolves with the calendars the app can write to:
+
+```ts
+[{ id, title, color: '#1BADF8', account: 'iCloud', isDefault: true }];
+```
+
+`isDefault` marks the calendar used by `addEvents` without `calendarId`.
+
+### `addEvents(events, options?)`
+
+Saves the events without any UI. Resolves with the identifiers of the created events.
 Dates are validated before anything is saved.
+
+- `calendarId`: calendar to save to, from `getCalendars`. Defaults to the default calendar.
+
+### `removeEvents(ids)`
+
+Removes the events with these identifiers, including all occurrences of recurring events. Identifiers of events that no longer exist are ignored.
 
 ### Errors
 
@@ -132,7 +157,8 @@ Promises reject with one of these codes:
 | `E_NO_ACTIVITY`        | No Android activity available                |
 | `E_NO_CALENDAR_APP`    | No Android app can handle the editor         |
 | `E_NO_CALENDAR`        | No calendar the app can write to             |
-| `E_SAVE_FAILED`        | The events could not be saved                |
+| `E_CALENDAR_NOT_FOUND` | No writable calendar with this `calendarId`  |
+| `E_SAVE_FAILED`        | The changes could not be saved               |
 
 ## Contributing
 
