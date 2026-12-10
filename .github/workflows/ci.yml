@@ -195,4 +195,6 @@ jobs:
           fi
           npm view "react-native-add-to-calendar@$VERSION" version > /dev/null 2>&1 \
             || npm publish --provenance --access public
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes
+          # Release notes come from the matching section of CHANGELOG.md.
+          awk -v version="[$VERSION]" '/^## /{found = index($0, version) > 0; next} /^\[.+\]: /{found = 0} found' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --notes-file notes.md
