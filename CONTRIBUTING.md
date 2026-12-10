@@ -110,6 +110,8 @@ npm version x.y.z --no-git-tag-version
 git commit -am "chore: release x.y.z"
 ```
 
+Before committing, add a `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](CHANGELOG.md), with the `Added`, `Changed`, `Fixed` and `Removed` entries that apply. This section becomes the GitHub release notes.
+
 Then merge `release/x.y.z` into `main` and `develop`, and push both.
 
 ### Scripts
