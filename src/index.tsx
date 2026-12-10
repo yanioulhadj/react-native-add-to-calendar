@@ -30,6 +30,17 @@ export type EditorResult = {
   eventId?: string;
 };
 
+export type Calendar = {
+  id: string;
+  title: string;
+  /** Hex color, e.g. `#1BADF8`. */
+  color: string;
+  /** Account or source of the calendar, e.g. `iCloud`. */
+  account: string;
+  /** Whether `addEvents` uses this calendar by default. */
+  isDefault: boolean;
+};
+
 export type PermissionStatus = 'granted' | 'denied';
 
 export type PermissionOptions = {
@@ -123,4 +134,12 @@ export async function requestPermission({
  */
 export async function addEvents(events: CalendarEvent[]): Promise<string[]> {
   return AddToCalendar.addEvents(events.map(toNativeEvent));
+}
+
+/**
+ * Lists the calendars the app can write to.
+ * Requires `full` access on iOS 17+.
+ */
+export async function getCalendars(): Promise<Calendar[]> {
+  return AddToCalendar.getCalendars();
 }

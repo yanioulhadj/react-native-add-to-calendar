@@ -74,12 +74,29 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  override fun getCalendars(promise: Promise) {
+    if (!hasPermissions()) {
+      return promise.reject("E_PERMISSION_DENIED", "Calendar access denied")
+    }
+    val calendars = Arguments.createArray()
+    reactApplicationContext.contentResolver.writableCalendars().forEachIndexed { index, calendar ->
+      calendars.pushMap(Arguments.createMap().apply {
+        putString("id", calendar.id.toString())
+        putString("title", calendar.title)
+        putString("color", "#%06X".format(calendar.color and 0xFFFFFF))
+        putString("account", calendar.account)
+        putBoolean("isDefault", index == 0)
+      })
+    }
+    promise.resolve(calendars)
+  }
+
   override fun addEvents(events: ReadableArray, promise: Promise) {
     if (!hasPermissions()) {
       return promise.reject("E_PERMISSION_DENIED", "Calendar access denied")
     }
     val resolver = reactApplicationContext.contentResolver
-    val calendarId = resolver.findWritableCalendar()
+    val calendarId = resolver.writableCalendars().firstOrNull()?.id
       ?: return promise.reject("E_NO_CALENDAR", "No writable calendar")
     try {
       val maps = (0 until events.size()).map { events.getMap(it)!! }
