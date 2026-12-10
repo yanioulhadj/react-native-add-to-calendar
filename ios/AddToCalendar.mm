@@ -130,13 +130,19 @@ static BOOL canWriteEvents(void)
   });
 }
 
-- (void)requestPermission:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+- (void)requestPermission:(NSString *)access
+                  resolve:(RCTPromiseResolveBlock)resolve
+                   reject:(RCTPromiseRejectBlock)reject
 {
   void (^completion)(BOOL, NSError *) = ^(BOOL granted, NSError *error) {
     resolve(granted ? @"granted" : @"denied");
   };
   if (@available(iOS 17.0, *)) {
-    [self.store requestWriteOnlyAccessToEventsWithCompletion:completion];
+    if ([access isEqualToString:@"full"]) {
+      [self.store requestFullAccessToEventsWithCompletion:completion];
+    } else {
+      [self.store requestWriteOnlyAccessToEventsWithCompletion:completion];
+    }
   } else {
     [self.store requestAccessToEntityType:EKEntityTypeEvent completion:completion];
   }

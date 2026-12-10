@@ -14,7 +14,7 @@ type NativeEditorResult = {
 
 export interface Spec extends TurboModule {
   presentEventEditor(event: NativeEvent): Promise<NativeEditorResult>;
-  requestPermission(): Promise<string>;
+  requestPermission(access: string): Promise<string>;
   addEvents(events: NativeEvent[]): Promise<string[]>;
 }
 
