@@ -59,15 +59,22 @@ internal fun ContentResolver.insertEvents(calendarId: Long, events: List<Readabl
   return eventIndexes.map { results[it].uri!!.lastPathSegment!! }
 }
 
-/** Returns the primary visible calendar the app can write to. */
-internal fun ContentResolver.findWritableCalendar(): Long? =
+internal data class CalendarInfo(val id: Long, val title: String, val color: Int, val account: String)
+
+/** Returns the visible calendars the app can write to, the primary ones first. */
+internal fun ContentResolver.writableCalendars(): List<CalendarInfo> =
   query(
     Calendars.CONTENT_URI,
-    arrayOf(Calendars._ID),
+    arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.CALENDAR_COLOR, Calendars.ACCOUNT_NAME),
     "${Calendars.CALENDAR_ACCESS_LEVEL} >= ? AND ${Calendars.VISIBLE} = 1",
     arrayOf(Calendars.CAL_ACCESS_CONTRIBUTOR.toString()),
     "${Calendars.IS_PRIMARY} DESC"
-  )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+  )?.use { cursor ->
+    generateSequence {
+      if (!cursor.moveToNext()) return@generateSequence null
+      CalendarInfo(cursor.getLong(0), cursor.getString(1).orEmpty(), cursor.getInt(2), cursor.getString(3).orEmpty())
+    }.toList()
+  }.orEmpty()
 
 private fun ReadableMap.toValues(calendarId: Long) = ContentValues().apply {
   var start = getDouble("startDate").toLong()

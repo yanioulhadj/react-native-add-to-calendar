@@ -13,6 +13,7 @@ jest.mock('../NativeAddToCalendar', () => ({
   default: {
     presentEventEditor: jest.fn(),
     requestPermission: jest.fn(),
+    getCalendars: jest.fn(),
     addEvents: jest.fn(),
   },
 }));

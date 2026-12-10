@@ -69,6 +69,23 @@ static BOOL canWriteEvents(void)
   return status == EKAuthorizationStatusAuthorized;
 }
 
+static BOOL hasFullAccess(void)
+{
+  EKAuthorizationStatus status = [EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent];
+  if (@available(iOS 17.0, *)) {
+    return status == EKAuthorizationStatusFullAccess;
+  }
+  return status == EKAuthorizationStatusAuthorized;
+}
+
+static NSString *hexColor(CGColorRef color)
+{
+  CGFloat red = 0, green = 0, blue = 0;
+  [[UIColor colorWithCGColor:color] getRed:&red green:&green blue:&blue alpha:nil];
+  return [NSString stringWithFormat:@"#%02lX%02lX%02lX", lround(red * 255), lround(green * 255),
+                                    lround(blue * 255)];
+}
+
 @interface AddToCalendar () <EKEventEditViewDelegate>
 @end
 
@@ -146,6 +163,30 @@ static BOOL canWriteEvents(void)
   } else {
     [self.store requestAccessToEntityType:EKEntityTypeEvent completion:completion];
   }
+}
+
+- (void)getCalendars:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  if (!hasFullAccess()) {
+    reject(@"E_PERMISSION_DENIED", @"Full calendar access is required", nil);
+    return;
+  }
+
+  NSString *defaultId = self.store.defaultCalendarForNewEvents.calendarIdentifier;
+  NSMutableArray *calendars = [NSMutableArray new];
+  for (EKCalendar *calendar in [self.store calendarsForEntityType:EKEntityTypeEvent]) {
+    if (!calendar.allowsContentModifications) {
+      continue;
+    }
+    [calendars addObject:@{
+      @"id" : calendar.calendarIdentifier,
+      @"title" : calendar.title,
+      @"color" : hexColor(calendar.CGColor),
+      @"account" : calendar.source.title ?: @"",
+      @"isDefault" : @([calendar.calendarIdentifier isEqualToString:defaultId]),
+    }];
+  }
+  resolve(calendars);
 }
 
 - (void)addEvents:(NSArray *)events

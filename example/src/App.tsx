@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
 import {
   addEvents,
+  getCalendars,
   presentEventEditor,
   requestPermission,
   type CalendarEvent,
@@ -50,10 +51,18 @@ export default function App() {
     ]);
   });
 
+  const listCalendars = run(async () => {
+    if ((await requestPermission({ access: 'full' })) !== 'granted') {
+      return 'Permission denied';
+    }
+    return getCalendars();
+  });
+
   return (
     <View style={styles.container}>
       <Button title="Open event editor" onPress={openEditor} />
       <Button title="Add two events" onPress={saveEvents} />
+      <Button title="List calendars" onPress={listCalendars} />
       <Text testID="status">{status}</Text>
     </View>
   );

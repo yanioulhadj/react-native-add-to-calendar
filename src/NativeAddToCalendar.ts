@@ -12,9 +12,18 @@ type NativeEditorResult = {
   eventId?: string;
 };
 
+type NativeCalendar = {
+  id: string;
+  title: string;
+  color: string;
+  account: string;
+  isDefault: boolean;
+};
+
 export interface Spec extends TurboModule {
   presentEventEditor(event: NativeEvent): Promise<NativeEditorResult>;
   requestPermission(access: string): Promise<string>;
+  getCalendars(): Promise<NativeCalendar[]>;
   addEvents(events: NativeEvent[]): Promise<string[]>;
 }
 
