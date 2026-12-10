@@ -60,7 +60,8 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
     }
   }
 
-  override fun requestPermission(promise: Promise) {
+  // Android has no write-only access, so `access` is ignored.
+  override fun requestPermission(access: String, promise: Promise) {
     if (hasPermissions()) return promise.resolve("granted")
     val activity = reactApplicationContext.currentActivity as? PermissionAwareActivity
       ?: return promise.reject("E_NO_ACTIVITY", "No activity to request the permission")

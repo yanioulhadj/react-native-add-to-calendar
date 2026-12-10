@@ -32,6 +32,11 @@ export type EditorResult = {
 
 export type PermissionStatus = 'granted' | 'denied';
 
+export type PermissionOptions = {
+  /** `write` is enough to add events, `full` is needed to read calendars and remove events. */
+  access?: 'write' | 'full';
+};
+
 function toTimestamp(date: Date | string, field: string): number {
   const time = new Date(date).getTime();
   if (Number.isNaN(time)) {
@@ -101,11 +106,14 @@ export async function presentEventEditor(
 }
 
 /**
- * Requests the permission needed by `addEvents`.
- * Write-only access on iOS 17+, read and write access on Android.
+ * Requests calendar access, write-only by default.
+ * On iOS 17+, `full` access is needed to read calendars and remove events.
+ * Android always requests read and write access.
  */
-export async function requestPermission(): Promise<PermissionStatus> {
-  const status = await AddToCalendar.requestPermission();
+export async function requestPermission({
+  access = 'write',
+}: PermissionOptions = {}): Promise<PermissionStatus> {
+  const status = await AddToCalendar.requestPermission(access);
   return status as PermissionStatus;
 }
 
