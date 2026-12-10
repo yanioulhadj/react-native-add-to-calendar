@@ -151,3 +151,12 @@ export async function addEvents(
 export async function getCalendars(): Promise<Calendar[]> {
   return AddToCalendar.getCalendars();
 }
+
+/**
+ * Removes the events with these identifiers, with all their occurrences.
+ * Identifiers of events that no longer exist are ignored.
+ * Requires `full` access on iOS 17+.
+ */
+export async function removeEvents(ids: string[]): Promise<void> {
+  return AddToCalendar.removeEvents(ids);
+}

@@ -4,6 +4,7 @@ import {
   addEvents,
   getCalendars,
   presentEventEditor,
+  removeEvents,
   requestPermission,
   type CalendarEvent,
 } from 'react-native-add-to-calendar';
@@ -25,6 +26,7 @@ function sampleEvent(title: string, inHours: number): CalendarEvent {
 
 export default function App() {
   const [status, setStatus] = useState('');
+  const [savedIds, setSavedIds] = useState<string[]>([]);
 
   const run = (action: () => Promise<unknown>) => async () => {
     try {
@@ -42,13 +44,24 @@ export default function App() {
     if ((await requestPermission()) !== 'granted') {
       return 'Permission denied';
     }
-    return addEvents([
+    const ids = await addEvents([
       {
         ...sampleEvent('Standup', 24),
         recurrence: { frequency: 'weekly', occurrences: 4 },
       },
       { ...sampleEvent('Retrospective', 48), timeZone: 'America/New_York' },
     ]);
+    setSavedIds(ids);
+    return ids;
+  });
+
+  const removeSavedEvents = run(async () => {
+    if ((await requestPermission({ access: 'full' })) !== 'granted') {
+      return 'Permission denied';
+    }
+    await removeEvents(savedIds);
+    setSavedIds([]);
+    return { removed: savedIds };
   });
 
   const listCalendars = run(async () => {
@@ -78,6 +91,7 @@ export default function App() {
       <Button title="Add two events" onPress={saveEvents} />
       <Button title="List calendars" onPress={listCalendars} />
       <Button title="Add to last calendar" onPress={saveToLastCalendar} />
+      <Button title="Remove added events" onPress={removeSavedEvents} />
       <Text testID="status">{status}</Text>
     </View>
   );

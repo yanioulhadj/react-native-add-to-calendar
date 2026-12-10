@@ -233,6 +233,38 @@ static NSString *hexColor(CGColorRef color)
   resolve([saved valueForKey:@"eventIdentifier"]);
 }
 
+- (void)removeEvents:(NSArray *)ids
+              resolve:(RCTPromiseResolveBlock)resolve
+               reject:(RCTPromiseRejectBlock)reject
+{
+  if (!hasFullAccess()) {
+    reject(@"E_PERMISSION_DENIED", @"Full calendar access is required", nil);
+    return;
+  }
+
+  for (NSString *eventId in ids) {
+    EKEvent *event = [self.store eventWithIdentifier:eventId];
+    if (!event) {
+      continue;
+    }
+    // The first occurrence is returned, so future events cover the whole series.
+    NSError *error;
+    if (![self.store removeEvent:event span:EKSpanFutureEvents commit:NO error:&error]) {
+      [self.store reset];
+      reject(@"E_SAVE_FAILED", error.localizedDescription, error);
+      return;
+    }
+  }
+
+  NSError *error;
+  if (![self.store commit:&error]) {
+    [self.store reset];
+    reject(@"E_SAVE_FAILED", error.localizedDescription, error);
+    return;
+  }
+  resolve(nil);
+}
+
 - (void)eventEditViewController:(EKEventEditViewController *)controller
           didCompleteWithAction:(EKEventEditViewAction)action
 {

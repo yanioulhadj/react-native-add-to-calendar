@@ -112,6 +112,19 @@ class AddToCalendarModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  override fun removeEvents(ids: ReadableArray, promise: Promise) {
+    if (!hasPermissions()) {
+      return promise.reject("E_PERMISSION_DENIED", "Calendar access denied")
+    }
+    try {
+      val eventIds = ids.toArrayList().mapNotNull { (it as? String)?.toLongOrNull() }
+      reactApplicationContext.contentResolver.deleteEvents(eventIds)
+      promise.resolve(null)
+    } catch (e: Exception) {
+      promise.reject("E_SAVE_FAILED", e.message, e)
+    }
+  }
+
   override fun invalidate() {
     reactApplicationContext.removeActivityEventListener(activityListener)
     super.invalidate()
